@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Novel Reader</title>
+  <!-- Tailwind via CDN: no build step. Fine for learning; for production, install Tailwind properly. -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Merriweather:wght@700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: Inter, system-ui, sans-serif; }
+    h1 { font-family: Merriweather, Georgia, serif; }
+  </style>
+</head>
+<body class="min-h-screen bg-stone-50 text-stone-800 flex items-center justify-center px-6 py-12">
+  <main class="w-full max-w-lg">
+    <h1 class="text-4xl text-center">Novel Reader</h1>
+    <p class="mt-3 mb-10 text-center text-stone-500">Paste a chapter link or drop a file. Read without the clutter.</p>
+
+    {% if error %}
+      <p role="alert" class="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ error }}</p>
+    {% endif %}
+
+    <!-- enctype is required for file uploads -->
+    <form action="/read" method="post" enctype="multipart/form-data" class="space-y-5">
+      <div>
+        <label for="url" class="block mb-1.5 text-sm font-medium">Chapter link</label>
+        <input id="url" name="url" type="url" placeholder="https://example.com/novel/chapter-1"
+               class="w-full rounded-lg border border-stone-300 bg-white px-4 py-3 focus:outline-none focus:ring-2 focus:ring-stone-800">
+      </div>
+
+      <p class="text-center text-sm text-stone-400">or</p>
+
+      <!-- The real file input sits invisibly on top of the box, so clicking AND dragging a file both work. -->
+      <div class="relative rounded-lg border-2 border-dashed border-stone-300 bg-white px-4 py-8 text-center
+                  hover:border-stone-500 focus-within:ring-2 focus-within:ring-stone-800">
+        <input id="file" name="file" type="file" accept=".txt,.pdf,.docx,.html,.htm" multiple aria-label="Upload files"
+               class="absolute inset-0 h-full w-full cursor-pointer opacity-0">
+        <p id="file-label" class="text-stone-500">Drop one or more <b>.txt</b>, <b>.pdf</b>, <b>.docx</b> or <b>.html</b> files here, or click to browse</p>
+      </div>
+
+      <button class="w-full rounded-lg bg-stone-800 py-3 font-medium text-white hover:bg-stone-700">Start reading</button>
+    </form>
+  </main>
+
+  <script>
+    // Show the chosen file's name inside the drop zone.
+    document.getElementById('file').addEventListener('change', e => {
+      const n = e.target.files.length;
+      if (n) document.getElementById('file-label').textContent = n === 1 ? e.target.files[0].name : n + ' files selected';
+    });
+  </script>
+</body>
+</html>

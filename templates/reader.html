@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Novel Reader</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Merriweather:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    /* Each theme is just a set of colour variables. Switching theme = changing data-theme on <html>. */
+    :root, [data-theme="light"] { --bg:#fafaf7; --fg:#222;    --muted:#777;    --panel:#fff;    --line:#e5e5e0; }
+    [data-theme="sepia"]        { --bg:#f4ecd8; --fg:#5b4636; --muted:#8a7560; --panel:#fbf5e6; --line:#dccfb2; }
+    [data-theme="dark"]         { --bg:#16181d; --fg:#cfd2d8; --muted:#8b909a; --panel:#22252c; --line:#33373f; }
+    :root { --fs: 18px; }  /* font size: the +/- buttons change this one variable */
+
+    body  { background:var(--bg); color:var(--fg); font-family:Merriweather, Georgia, serif; }
+    .muted { color:var(--muted); }
+    .panel { background:var(--panel); border:1px solid var(--line); }
+    .panel button, .panel a { color:var(--fg); }
+
+    .chapter-btn, .chapter-select { background:var(--panel); color:var(--fg); border:1px solid var(--line);
+                                    border-radius:9999px; padding:.4rem 1rem; font-size:.9rem; }
+    .chapter-select { flex:1; max-width:22rem; border-radius:.5rem; padding:.5rem .75rem; }
+    .chapter-btn:not(:disabled):hover { border-color:var(--fg); }
+    .chapter-btn:disabled { opacity:.35; cursor:default; }
+
+    #text { font-size:var(--fs); line-height:1.8; }
+    #text p  { margin:0 0 1.3em; }
+    #text h2 { margin:2.5em 0 1.2em; font-size:1.3em; font-weight:700; text-align:center; }
+
+    .swatch { width:1.5rem; height:1.5rem; border-radius:9999px; border:1px solid var(--line); }
+    .swatch[aria-pressed="true"] { outline:2px solid var(--fg); outline-offset:2px; }
+  </style>
+  <script>
+    // Runs in <head>, before the page paints, so a saved dark theme never flashes white.
+    const root = document.documentElement;
+    const load = (k, fallback) => { try { return localStorage.getItem(k) || fallback; } catch { return fallback; } };
+    const save = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+
+    let size = Number(load('size', 18));
+
+    function setTheme(t) {
+      root.dataset.theme = t;
+      save('theme', t);
+      document.querySelectorAll('[data-t]').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === t));
+    }
+    function setSize(px) {
+      size = Math.min(32, Math.max(14, px));   // keep between 14px and 32px
+      root.style.setProperty('--fs', size + 'px');
+      save('size', size);
+    }
+
+    setTheme(load('theme', 'light'));
+    setSize(size);
+    document.addEventListener('DOMContentLoaded', () => setTheme(root.dataset.theme)); // buttons exist now
+  </script>
+</head>
+<body>
+  <main class="mx-auto max-w-2xl px-6 pt-20 pb-40">
+    <!-- Chapter bar at the top -->
+    <nav class="mb-10 flex items-center justify-between gap-3" aria-label="Chapter navigation">
+      <button type="button" data-nav="prev" class="chapter-btn">← Prev</button>
+      <select id="chapter-select" aria-label="Choose chapter" class="chapter-select"></select>
+      <button type="button" data-nav="next" class="chapter-btn">Next →</button>
+    </nav>
+
+    <header id="head" class="mb-14 text-center"></header>
+
+    <!-- Filled in by the script below. Text is inserted with textContent, so it can't run as code. -->
+    <article id="text"></article>
+
+    <!-- Same buttons at the bottom, so you don't have to scroll back up -->
+    <nav class="mt-16 flex justify-center gap-3" aria-label="Chapter navigation">
+      <button type="button" data-nav="prev" class="chapter-btn">← Prev</button>
+      <button type="button" data-nav="next" class="chapter-btn">Next →</button>
+    </nav>
+  </main>
+
+  <!-- Floating control panel -->
+  <nav aria-label="Reader settings"
+       class="panel fixed bottom-5 left-1/2 flex -translate-x-1/2 items-center gap-4 rounded-full px-5 py-2.5 shadow-lg">
+    <a href="/" aria-label="Back to home" class="text-lg leading-none">←</a>
+    <span class="h-5 w-px" style="background:var(--line)"></span>
+    <button data-t="light" onclick="setTheme('light')" aria-label="Light theme" class="swatch" style="background:#fafaf7"></button>
+    <button data-t="sepia" onclick="setTheme('sepia')" aria-label="Sepia theme" class="swatch" style="background:#f4ecd8"></button>
+    <button data-t="dark"  onclick="setTheme('dark')"  aria-label="Dark theme"  class="swatch" style="background:#16181d"></button>
+    <span class="h-5 w-px" style="background:var(--line)"></span>
+    <button onclick="setSize(size - 2)" aria-label="Smaller text" class="text-sm font-bold">A−</button>
+    <button onclick="setSize(size + 2)" aria-label="Larger text" class="text-lg font-bold">A+</button>
+  </nav>
+
+  <script>
+    // The server sends every chapter at once; this script shows one at a time.
+    const CHAPTERS = {{ chapters|tojson }};
+    let current = 0;
+    const head = document.getElementById('head');
+    const text = document.getElementById('text');
+    const select = document.getElementById('chapter-select');
+
+    CHAPTERS.forEach((c, i) => {
+      const option = document.createElement('option');
+      option.value = i;
+      option.textContent = c.chapter;
+      select.appendChild(option);
+    });
+    select.addEventListener('change', e => show(Number(e.target.value)));
+    document.querySelectorAll('[data-nav]').forEach(b =>
+      b.addEventListener('click', () => show(current + (b.dataset.nav === 'next' ? 1 : -1))));
+
+    function show(i) {
+      current = Math.max(0, Math.min(CHAPTERS.length - 1, i));
+      const c = CHAPTERS[current];
+
+      // Header: book title (small) above the chapter name (big)
+      head.textContent = '';
+      if (c.title && c.title !== c.chapter) {
+        const small = document.createElement('p');
+        small.className = 'muted text-sm uppercase tracking-widest';
+        small.textContent = c.title;
+        head.appendChild(small);
+      }
+      const h1 = document.createElement('h1');
+      h1.className = 'mt-4 text-3xl font-bold leading-snug';
+      h1.textContent = c.chapter;
+      head.appendChild(h1);
+
+      // Story text
+      text.textContent = '';
+      c.items.forEach(item => {
+        const el = document.createElement(item.tag);
+        el.textContent = item.text;
+        text.appendChild(el);
+      });
+
+      select.value = current;
+      document.querySelectorAll('[data-nav="prev"]').forEach(b => b.disabled = current === 0);
+      document.querySelectorAll('[data-nav="next"]').forEach(b => b.disabled = current === CHAPTERS.length - 1);
+      window.scrollTo({ top: 0 });
+    }
+
+    show(0);
+  </script>
+</body>
+</html>
